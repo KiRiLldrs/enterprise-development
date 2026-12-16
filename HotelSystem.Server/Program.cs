@@ -1,9 +1,11 @@
+using Aspire.NATS.Net;
 using Aspire.Npgsql.EntityFrameworkCore.PostgreSQL;
 using HotelSystem.Application.Services;
 using HotelSystem.Domain.Models;
 using HotelSystem.Domain.Repositories;
 using HotelSystem.Infrastructure.EfCore.Data;
 using HotelSystem.Infrastructure.EfCore.Repositories;
+using HotelSystem.Infrastructure.Nats.Consumers;
 using HotelSystem.Server.ExceptionHandlers;
 using Scalar.AspNetCore;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +17,9 @@ using HotelSystem.Application.Contracts.RoomTypes;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// Подключение к NATS через Aspire
+builder.AddNatsClient("nats");
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
@@ -49,6 +54,9 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<IBookingService, BookingService>();
 
 builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
+
+// Регистрация NATS-потребителя
+builder.Services.AddHostedService<NatsConsumer>();
 
 var app = builder.Build();
 

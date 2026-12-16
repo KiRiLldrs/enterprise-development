@@ -1,4 +1,3 @@
-
 using HotelSystem.Application.Contracts.Bookings;
 using HotelSystem.Application.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +11,6 @@ namespace HotelSystem.Server.Controllers;
 [Route("api/[controller]")]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
 public class BookingsController(
-    ICrudService<BookingRequest, BookingResponse> bookingService,
+    IBookingService bookingService,
     ILogger<BookingsController> logger)
     : BaseCrudController<BookingRequest, BookingResponse>(bookingService, logger);

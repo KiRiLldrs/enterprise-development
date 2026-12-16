@@ -11,11 +11,13 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
     <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Nats" Version="13.6.5" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\HotelSystem.Server\HotelSystem.Server.csproj" />
+    <ProjectReference Include="..\HotelSystem.Generator.Nats\HotelSystem.Generator.Nats.csproj" />
   </ItemGroup>
 
 </Project>

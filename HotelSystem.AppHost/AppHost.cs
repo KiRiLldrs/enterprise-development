@@ -5,10 +5,22 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("hoteldb");
 
-builder.AddDotnetProject(
+var nats = builder.AddNats("nats")
+    .WithJetStream();
+
+var server = builder.AddDotnetProject(
         "hotelsystem-server",
         "../HotelSystem.Server/HotelSystem.Server.csproj")
     .WithReference(database)
-    .WaitFor(database);
+    .WithReference(nats)
+    .WaitFor(database)
+    .WaitFor(nats);
+
+builder.AddDotnetProject(
+        "hotelsystem-generator",
+        "../HotelSystem.Generator.Nats/HotelSystem.Generator.Nats.csproj")
+    .WithReference(nats)
+    .WaitFor(nats)
+    .WaitFor(server);
 
 builder.Build().Run();
