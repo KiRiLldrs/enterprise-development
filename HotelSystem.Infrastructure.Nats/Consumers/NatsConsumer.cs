@@ -1,3 +1,4 @@
+
 using HotelSystem.Application.Contracts.Bookings;
 using HotelSystem.Application.Contracts.Clients;
 using HotelSystem.Application.Contracts.Generator;
@@ -11,6 +12,9 @@ using NATS.Client.Core;
 
 namespace HotelSystem.Infrastructure.Nats.Consumers;
 
+/// <summary>
+/// Потребитель сообщений NATS для создания сущностей гостиницы
+/// </summary>
 public class NatsConsumer : BackgroundService
 {
     private readonly INatsClient _nats;
@@ -27,14 +31,68 @@ public class NatsConsumer : BackgroundService
         _logger = logger;
     }
 
+    /// <summary>
+    /// Запускает обработку сообщений из всех подписок NATS
+    /// </summary>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.WhenAll(
-            RunWithRetryAsync(ConsumeClientsAsync, stoppingToken),
-            RunWithRetryAsync(ConsumeRoomTypesAsync, stoppingToken),
-            RunWithRetryAsync(ConsumeRoomsAsync, stoppingToken),
-            RunWithRetryAsync(ConsumeBookingsAsync, stoppingToken));
+            RunWithRetryAsync(
+                token => ConsumeAsync<ClientRequest>(
+                    "hotel.clients",
+                    async (provider, request) =>
+                    {
+                        var service = provider
+                            .GetRequiredService<ICrudService<ClientRequest, ClientResponse>>();
+
+                        var result = await service.AddAsync(request);
+                        return result.Id;
+                    },
+                    token),
+                stoppingToken),
+
+            RunWithRetryAsync(
+                token => ConsumeAsync<RoomTypeRequest>(
+                    "hotel.roomtypes",
+                    async (provider, request) =>
+                    {
+                        var service = provider
+                            .GetRequiredService<ICrudService<RoomTypeRequest, RoomTypeResponse>>();
+
+                        var result = await service.AddAsync(request);
+                        return result.Id;
+                    },
+                    token),
+                stoppingToken),
+
+            RunWithRetryAsync(
+                token => ConsumeAsync<RoomRequest>(
+                    "hotel.rooms",
+                    async (provider, request) =>
+                    {
+                        var service = provider
+                            .GetRequiredService<ICrudService<RoomRequest, RoomResponse>>();
+
+                        var result = await service.AddAsync(request);
+                        return result.Id;
+                    },
+                    token),
+                stoppingToken),
+
+            RunWithRetryAsync(
+                token => ConsumeAsync<BookingRequest>(
+                    "hotel.bookings",
+                    async (provider, request) =>
+                    {
+                        var service = provider.GetRequiredService<IBookingService>();
+
+                        var result = await service.AddAsync(request);
+                        return result.Id;
+                    },
+                    token),
+                stoppingToken));
     }
+
     private async Task RunWithRetryAsync(
         Func<CancellationToken, Task> consume,
         CancellationToken cancellationToken)
@@ -47,7 +105,8 @@ public class NatsConsumer : BackgroundService
 
                 if (!cancellationToken.IsCancellationRequested)
                 {
-                    _logger.LogWarning("NATS subscription stopped. Restarting in 5 seconds");
+                    _logger.LogWarning(
+                        "NATS subscription stopped. Restarting in 5 seconds");
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -56,137 +115,44 @@ public class NatsConsumer : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "NATS connection or subscription failed. Retrying in 5 seconds");
+                _logger.LogError(
+                    ex,
+                    "NATS connection or subscription failed. Retrying in 5 seconds");
             }
 
             await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
         }
     }
 
-    private async Task ConsumeClientsAsync(CancellationToken cancellationToken)
+    private async Task ConsumeAsync<TRequest>(
+        string subject,
+        Func<IServiceProvider, TRequest, Task<int>> createAsync,
+        CancellationToken cancellationToken)
+        where TRequest : class
     {
-        await foreach (var message in _nats.SubscribeAsync<ClientRequest>(
-            "hotel.clients",
+        await foreach (var message in _nats.SubscribeAsync<TRequest>(
+            subject,
             cancellationToken: cancellationToken))
         {
             try
             {
                 await using var scope = _scopeFactory.CreateAsyncScope();
 
-                var service = scope.ServiceProvider
-                    .GetRequiredService<ICrudService<ClientRequest, ClientResponse>>();
-
                 var request = message.Data
                     ?? throw new InvalidOperationException("Received an empty message.");
 
-                var result = await service.AddAsync(request);
+                var id = await createAsync(scope.ServiceProvider, request);
 
                 await message.ReplyAsync(
-                    new GeneratorResponse { Success = true, Id = result.Id },
+                    new GeneratorResponse { Success = true, Id = id },
                     cancellationToken: cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger.LogError(ex, "Error creating client");
-
-                await message.ReplyAsync(
-                    new GeneratorResponse { Success = false, Error = ex.Message },
-                    cancellationToken: cancellationToken);
-            }
-        }
-    }
-
-    private async Task ConsumeRoomTypesAsync(CancellationToken cancellationToken)
-    {
-        await foreach (var message in _nats.SubscribeAsync<RoomTypeRequest>(
-            "hotel.roomtypes",
-            cancellationToken: cancellationToken))
-        {
-            try
-            {
-                await using var scope = _scopeFactory.CreateAsyncScope();
-
-                var service = scope.ServiceProvider
-                    .GetRequiredService<ICrudService<RoomTypeRequest, RoomTypeResponse>>();
-
-                var request = message.Data
-                    ?? throw new InvalidOperationException("Received an empty message.");
-
-                var result = await service.AddAsync(request);
-
-                await message.ReplyAsync(
-                    new GeneratorResponse { Success = true, Id = result.Id },
-                    cancellationToken: cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogError(ex, "Error creating room type");
-
-                await message.ReplyAsync(
-                    new GeneratorResponse { Success = false, Error = ex.Message },
-                    cancellationToken: cancellationToken);
-            }
-        }
-    }
-
-    private async Task ConsumeRoomsAsync(CancellationToken cancellationToken)
-    {
-        await foreach (var message in _nats.SubscribeAsync<RoomRequest>(
-            "hotel.rooms",
-            cancellationToken: cancellationToken))
-        {
-            try
-            {
-                await using var scope = _scopeFactory.CreateAsyncScope();
-
-                var service = scope.ServiceProvider
-                    .GetRequiredService<ICrudService<RoomRequest, RoomResponse>>();
-
-                var request = message.Data
-                    ?? throw new InvalidOperationException("Received an empty message.");
-
-                var result = await service.AddAsync(request);
-
-                await message.ReplyAsync(
-                    new GeneratorResponse { Success = true, Id = result.Id },
-                    cancellationToken: cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogError(ex, "Error creating room");
-
-                await message.ReplyAsync(
-                    new GeneratorResponse { Success = false, Error = ex.Message },
-                    cancellationToken: cancellationToken);
-            }
-        }
-    }
-
-    private async Task ConsumeBookingsAsync(CancellationToken cancellationToken)
-    {
-        await foreach (var message in _nats.SubscribeAsync<BookingRequest>(
-            "hotel.bookings",
-            cancellationToken: cancellationToken))
-        {
-            try
-            {
-                await using var scope = _scopeFactory.CreateAsyncScope();
-
-                var service = scope.ServiceProvider
-                    .GetRequiredService<IBookingService>();
-
-                var request = message.Data
-                    ?? throw new InvalidOperationException("Received an empty message.");
-
-                var result = await service.AddAsync(request);
-
-                await message.ReplyAsync(
-                    new GeneratorResponse { Success = true, Id = result.Id },
-                    cancellationToken: cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogError(ex, "Error creating booking");
+                _logger.LogError(
+                    ex,
+                    "Error processing message from {Subject}",
+                    subject);
 
                 await message.ReplyAsync(
                     new GeneratorResponse { Success = false, Error = ex.Message },
