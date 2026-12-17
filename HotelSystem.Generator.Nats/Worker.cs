@@ -11,6 +11,9 @@ public class Worker(
     NatsRequestSender requestSender,
     ILogger<Worker> logger) : BackgroundService
 {
+    /// <summary>
+    /// Выполняет генерацию и отправку тестовых данных
+    /// </summary>
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
