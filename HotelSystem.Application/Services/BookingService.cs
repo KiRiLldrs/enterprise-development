@@ -47,8 +47,7 @@ public class BookingService(
             return null;
         }
 
-        return (await bookingRepository.GetAllAsync())
-            .Where(booking => booking.Client.Id == clientId)
+        return (await bookingRepository.GetByClientIdAsync(clientId))
             .Select(booking => booking.ToResponse())
             .ToList();
     }
@@ -63,8 +62,7 @@ public class BookingService(
             return null;
         }
 
-        return (await bookingRepository.GetAllAsync())
-            .Where(booking => booking.Room.Id == roomId)
+        return (await bookingRepository.GetByRoomIdAsync(roomId))
             .Select(booking => booking.ToResponse())
             .ToList();
     }

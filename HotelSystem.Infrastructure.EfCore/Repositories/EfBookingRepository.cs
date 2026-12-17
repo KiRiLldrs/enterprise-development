@@ -138,4 +138,22 @@ public class EfBookingRepository(HotelDbContext context) : IBookingRepository
             .OrderByDescending(result => result.TotalCost)
             .Take(5)
             .ToListAsync();
+
+    /// <inheritdoc />
+    public async Task<List<Booking>> GetByClientIdAsync(int clientId) =>
+        await context.Bookings
+            .Where(booking => booking.Client.Id == clientId)
+            .Include(booking => booking.Client)
+            .Include(booking => booking.Room)
+                .ThenInclude(room => room.RoomType)
+            .ToListAsync();
+
+    /// <inheritdoc />
+    public async Task<List<Booking>> GetByRoomIdAsync(int roomId) =>
+        await context.Bookings
+            .Where(booking => booking.Room.Id == roomId)
+            .Include(booking => booking.Client)
+            .Include(booking => booking.Room)
+                .ThenInclude(room => room.RoomType)
+            .ToListAsync();
 }

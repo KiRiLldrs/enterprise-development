@@ -32,4 +32,14 @@ public interface IBookingRepository : IRepository<Booking>
     /// Возвращает пять клиентов с наибольшей суммарной стоимостью проживания
     /// </summary>
     public Task<List<TopClientByCostResult>> GetTop5ClientsByTotalCostAsync();
+
+    /// <summary>
+    /// Возвращает бронирования указанного клиента
+    /// </summary>
+    public Task<List<Booking>> GetByClientIdAsync(int clientId);
+
+    /// <summary>
+    /// Возвращает бронирования указанного номера
+    /// </summary>
+    public Task<List<Booking>> GetByRoomIdAsync(int roomId);
 }
