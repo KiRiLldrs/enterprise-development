@@ -1,3 +1,4 @@
+
 using HotelSystem.Domain.Models;
 using HotelSystem.Domain.Repositories;
 using HotelSystem.Domain.Shared.Enums;
@@ -58,7 +59,6 @@ public class EfBookingRepository(HotelDbContext context) : IBookingRepository
         return affectedRows > 0;
     }
 
-
     /// <inheritdoc />
     public async Task<bool> DeleteAsync(int id)
     {
@@ -88,56 +88,109 @@ public class EfBookingRepository(HotelDbContext context) : IBookingRepository
 
     /// <inheritdoc />
     public async Task<List<Room>> GetCurrentlyBookedRoomsAsync(DateTime currentDate) =>
-        await context.Bookings
-            .Where(booking =>
+        await context.Rooms
+            .Where(room => context.Bookings.Any(booking =>
+                booking.Room.Id == room.Id &&
                 booking.CheckInDate <= currentDate &&
-                booking.CheckInDate.AddDays(booking.NumberOfDays) > currentDate)
-            .Select(booking => booking.Room)
-            .Distinct()
+                booking.CheckInDate.AddDays(booking.NumberOfDays) > currentDate))
+            .Include(room => room.RoomType)
             .OrderBy(room => room.RoomNumber)
             .ToListAsync();
 
     /// <inheritdoc />
-    public async Task<List<RoomBookingCountResult>> GetTop5MostFrequentlyBookedRoomsAsync() =>
-        await context.Bookings
-            .GroupBy(booking => booking.Room.RoomNumber)
-            .Select(group => new RoomBookingCountResult(
-                group.Key,
-                group.Count()))
-            .OrderByDescending(result => result.BookingCount)
-            .ThenBy(result => result.RoomNumber)
-            .Take(5)
-            .ToListAsync();
-
-    /// <inheritdoc />
-    public async Task<List<RoomBookingCountResult>> GetBookingCountForEachRoomAsync() =>
-        await context.Bookings
-            .GroupBy(booking => booking.Room.RoomNumber)
-            .Select(group => new RoomBookingCountResult(
-                group.Key,
-                group.Count()))
-            .OrderBy(result => result.RoomNumber)
-            .ToListAsync();
-
-    /// <inheritdoc />
-    public async Task<List<TopClientByCostResult>> GetTop5ClientsByTotalCostAsync() =>
-        await context.Bookings
-            .GroupBy(booking => new
+    public async Task<List<RoomBookingCountResult>> GetTop5MostFrequentlyBookedRoomsAsync()
+    {
+        var bookingCounts = context.Bookings
+            .GroupBy(booking => EF.Property<int>(booking, "RoomId"))
+            .Select(group => new
             {
-                booking.Client.Id,
-                booking.Client.LastName,
-                booking.Client.FirstName,
-                booking.Client.Patronymic
-            })
-            .Select(group => new TopClientByCostResult(
-                group.Key.LastName,
-                group.Key.FirstName,
-                group.Key.Patronymic,
-                group.Sum(booking =>
-                    booking.Room.RoomType.PricePerDay * booking.NumberOfDays)))
-            .OrderByDescending(result => result.TotalCost)
-            .Take(5)
-            .ToListAsync();
+                RoomId = group.Key,
+                BookingCount = group.Count()
+            });
+
+        return await (
+            from bookingCount in bookingCounts
+            join room in context.Rooms
+                on bookingCount.RoomId equals room.Id
+            orderby bookingCount.BookingCount descending, room.RoomNumber
+            select new RoomBookingCountResult(
+                room.Id,
+                room.RoomNumber,
+                bookingCount.BookingCount)
+        )
+        .Take(5)
+        .ToListAsync();
+    }
+
+    /// <inheritdoc />
+    public async Task<List<RoomBookingCountResult>> GetBookingCountForEachRoomAsync()
+    {
+        var bookingCounts = context.Bookings
+            .GroupBy(booking => EF.Property<int>(booking, "RoomId"))
+            .Select(group => new
+            {
+                RoomId = group.Key,
+                BookingCount = group.Count()
+            });
+
+        return await (
+            from bookingCount in bookingCounts
+            join room in context.Rooms
+                on bookingCount.RoomId equals room.Id
+            orderby room.RoomNumber
+            select new RoomBookingCountResult(
+                room.Id,
+                room.RoomNumber,
+                bookingCount.BookingCount)
+        )
+        .ToListAsync();
+    }
+
+    /// <inheritdoc />
+    public async Task<List<TopClientByCostResult>> GetTop5ClientsByTotalCostAsync()
+    {
+        var results = await (
+            from booking in context.Bookings
+            join client in context.Clients
+                on EF.Property<int>(booking, "ClientId") equals client.Id
+            join room in context.Rooms
+                on EF.Property<int>(booking, "RoomId") equals room.Id
+            join roomType in context.RoomTypes
+                on EF.Property<int>(room, "RoomTypeId") equals roomType.Id
+            group new
+            {
+                booking.NumberOfDays,
+                roomType.PricePerDay
+            }
+            by new
+            {
+                client.Id,
+                client.LastName,
+                client.FirstName,
+                client.Patronymic
+            }
+            into clientBookings
+            select new
+            {
+                clientBookings.Key.LastName,
+                clientBookings.Key.FirstName,
+                clientBookings.Key.Patronymic,
+                TotalCost = clientBookings.Sum(booking =>
+                    booking.PricePerDay * booking.NumberOfDays)
+            }
+        )
+        .OrderByDescending(result => result.TotalCost)
+        .Take(5)
+        .ToListAsync();
+
+        return results
+            .Select(result => new TopClientByCostResult(
+                result.LastName,
+                result.FirstName,
+                result.Patronymic,
+                result.TotalCost))
+            .ToList();
+    }
 
     /// <inheritdoc />
     public async Task<List<Booking>> GetByClientIdAsync(int clientId) =>

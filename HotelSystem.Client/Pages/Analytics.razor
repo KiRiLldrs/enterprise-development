@@ -1,0 +1,291 @@
+@page "/analytics"
+@using HotelSystem.Application.Contracts.Analytics
+@using HotelSystem.Application.Contracts.Clients
+@using HotelSystem.Application.Contracts.Rooms
+@using HotelSystem.Domain.Shared.Enums
+@using HotelSystem.Client.Services
+@inject HotelApiClient Api
+
+<PageTitle>Аналитика</PageTitle>
+
+<h1>Аналитика</h1>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger mt-3">
+        @errorMessage
+    </div>
+}
+
+<h3 class="mt-4">Клиенты по категории комнаты</h3>
+
+<div class="mb-3">
+    <label class="form-label">Категория комнаты</label>
+    <select class="form-select" @bind="selectedCategory">
+        @foreach (var category in Enum.GetValues<RoomCategory>())
+        {
+            <option value="@category">@category</option>
+        }
+    </select>
+</div>
+
+<button class="btn btn-primary mb-3" @onclick="LoadClientsByCategoryAsync">
+    Найти клиентов
+</button>
+
+@if (clientsByCategory.Count > 0)
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Фамилия</th>
+                <th>Имя</th>
+                <th>Отчество</th>
+                <th>Номер паспорта</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var client in clientsByCategory)
+            {
+                <tr>
+                    <td>@client.Id</td>
+                    <td>@client.LastName</td>
+                    <td>@client.FirstName</td>
+                    <td>@client.Patronymic</td>
+                    <td>@client.PassportNumber</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>Клиенты не найдены</p>
+}
+
+<hr />
+
+<h3>Занятые комнаты</h3>
+
+<button class="btn btn-primary mb-3" @onclick="LoadOccupiedRoomsAsync">
+    Загрузить занятые комнаты
+</button>
+
+@if (occupiedRooms.Count > 0)
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Номер</th>
+                <th>Этаж</th>
+                <th>Категория</th>
+                <th>Балкон</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var room in occupiedRooms)
+            {
+                <tr>
+                    <td>@room.Id</td>
+                    <td>@room.RoomNumber</td>
+                    <td>@room.Floor</td>
+                    <td>@room.RoomCategory</td>
+                    <td>@(room.HasBalcony ? "Да" : "Нет")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>Занятые комнаты не найдены</p>
+}
+
+<hr />
+
+<h3>Топ-5 наиболее бронируемых комнат</h3>
+
+<button class="btn btn-primary mb-3" @onclick="LoadTopBookedRoomsAsync">
+    Загрузить рейтинг
+</button>
+
+@if (topBookedRooms.Count > 0)
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID комнаты</th>
+                <th>Номер комнаты</th>
+                <th>Количество бронирований</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var room in topBookedRooms)
+            {
+                <tr>
+                    <td>@room.RoomId</td>
+                    <td>@room.RoomNumber</td>
+                    <td>@room.BookingCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>Данные отсутствуют</p>
+}
+
+<hr />
+
+<h3>Количество бронирований по комнатам</h3>
+
+<button class="btn btn-primary mb-3" @onclick="LoadBookingCountByRoomAsync">
+    Загрузить статистику
+</button>
+
+@if (bookingCounts.Count > 0)
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID комнаты</th>
+                <th>Номер комнаты</th>
+                <th>Количество бронирований</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in bookingCounts)
+            {
+                <tr>
+                    <td>@item.RoomId</td>
+                    <td>@item.RoomNumber</td>
+                    <td>@item.BookingCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>Данные отсутствуют</p>
+}
+
+<hr />
+
+<h3>Топ-5 клиентов по общей стоимости проживания</h3>
+
+<button class="btn btn-primary mb-3" @onclick="LoadTopClientsByCostAsync">
+    Загрузить рейтинг
+</button>
+
+@if (topClientsByCost.Count > 0)
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ФИО</th>
+                <th>Общая стоимость</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var client in topClientsByCost)
+            {
+                <tr>
+                    <td>@client.LastName @client.FirstName @client.Patronymic</td>
+                    <td>@client.TotalCost.ToString("N2") ₽</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>Данные отсутствуют</p>
+}
+
+@code {
+    private RoomCategory selectedCategory = RoomCategory.Economy;
+
+    private List<ClientResponse> clientsByCategory = [];
+    private List<RoomResponse> occupiedRooms = [];
+    private List<TopBookedRoomResponse> topBookedRooms = [];
+    private List<RoomBookingCountResponse> bookingCounts = [];
+    private List<TopClientByCostResponse> topClientsByCost = [];
+
+    private string? errorMessage;
+
+    /// <summary>
+    /// Загружает клиентов по категории комнаты
+    /// </summary>
+    private async Task LoadClientsByCategoryAsync()
+    {
+        await ExecuteAsync(async () =>
+        {
+            clientsByCategory = await Api.GetClientsByRoomCategoryAsync(selectedCategory);
+        });
+    }
+
+    /// <summary>
+    /// Загружает занятые комнаты
+    /// </summary>
+    private async Task LoadOccupiedRoomsAsync()
+    {
+        await ExecuteAsync(async () =>
+        {
+            occupiedRooms = await Api.GetOccupiedRoomsAsync();
+        });
+    }
+
+    /// <summary>
+    /// Загружает топ наиболее бронируемых комнат
+    /// </summary>
+    private async Task LoadTopBookedRoomsAsync()
+    {
+        await ExecuteAsync(async () =>
+        {
+            topBookedRooms = await Api.GetTopBookedRoomsAsync();
+        });
+    }
+
+    /// <summary>
+    /// Загружает количество бронирований по комнатам
+    /// </summary>
+    private async Task LoadBookingCountByRoomAsync()
+    {
+        await ExecuteAsync(async () =>
+        {
+            bookingCounts = await Api.GetBookingCountByRoomAsync();
+        });
+    }
+
+    /// <summary>
+    /// Загружает топ клиентов по общей стоимости проживания
+    /// </summary>
+    private async Task LoadTopClientsByCostAsync()
+    {
+        await ExecuteAsync(async () =>
+        {
+            topClientsByCost = await Api.GetTopClientsByCostAsync();
+        });
+    }
+
+    /// <summary>
+    /// Выполняет запрос и обрабатывает возможную ошибку
+    /// </summary>
+    private async Task ExecuteAsync(Func<Task> action)
+    {
+        errorMessage = null;
+
+        try
+        {
+            await action();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Не удалось получить аналитические данные";
+        }
+    }
+}

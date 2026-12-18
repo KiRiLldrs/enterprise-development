@@ -1,7 +1,10 @@
 using System.Net.Http.Json;
+using HotelSystem.Application.Contracts.Bookings;
 using HotelSystem.Application.Contracts.Clients;
 using HotelSystem.Application.Contracts.Rooms;
 using HotelSystem.Application.Contracts.RoomTypes;
+using HotelSystem.Application.Contracts.Analytics;
+using HotelSystem.Domain.Shared.Enums;
 
 namespace HotelSystem.Client.Services;
 
@@ -116,4 +119,105 @@ public class HotelApiClient(HttpClient httpClient)
         return await httpClient.GetFromJsonAsync<List<RoomTypeResponse>>("api/RoomTypes")
             ?? [];
     }
+
+    /// <summary>
+    /// Получает список всех бронирований
+    /// </summary>
+    public async Task<List<BookingResponse>> GetBookingsAsync()
+    {
+        return await httpClient.GetFromJsonAsync<List<BookingResponse>>("api/Bookings")
+            ?? [];
+    }
+
+    /// <summary>
+    /// Получает бронирование по идентификатору
+    /// </summary>
+    public async Task<BookingResponse?> GetBookingAsync(int id)
+    {
+        return await httpClient.GetFromJsonAsync<BookingResponse>($"api/Bookings/{id}");
+    }
+
+    /// <summary>
+    /// Создает новое бронирование
+    /// </summary>
+    public async Task<BookingResponse?> CreateBookingAsync(BookingRequest request)
+    {
+        var response = await httpClient.PostAsJsonAsync("api/Bookings", request);
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<BookingResponse>();
+    }
+
+    /// <summary>
+    /// Обновляет бронирование
+    /// </summary>
+    public async Task UpdateBookingAsync(int id, BookingRequest request)
+    {
+        var response = await httpClient.PutAsJsonAsync($"api/Bookings/{id}", request);
+
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// Удаляет бронирование по идентификатору
+    /// </summary>
+    public async Task DeleteBookingAsync(int id)
+    {
+        var response = await httpClient.DeleteAsync($"api/Bookings/{id}");
+
+        response.EnsureSuccessStatusCode();
+    }
+
+
+    /// <summary>
+    /// Получает клиентов по категории номера
+    /// </summary>
+    public async Task<List<ClientResponse>> GetClientsByRoomCategoryAsync(RoomCategory category)
+    {
+        return await httpClient.GetFromJsonAsync<List<ClientResponse>>(
+            $"api/Analytics/clients-by-room-category/{category}")
+            ?? [];
+    }
+
+    /// <summary>
+    /// Получает список занятых комнат
+    /// </summary>
+    public async Task<List<RoomResponse>> GetOccupiedRoomsAsync()
+    {
+        return await httpClient.GetFromJsonAsync<List<RoomResponse>>(
+            "api/Analytics/occupied-rooms")
+            ?? [];
+    }
+
+    /// <summary>
+    /// Получает топ-5 наиболее бронируемых комнат
+    /// </summary>
+    public async Task<List<TopBookedRoomResponse>> GetTopBookedRoomsAsync()
+    {
+        return await httpClient.GetFromJsonAsync<List<TopBookedRoomResponse>>(
+            "api/Analytics/top-booked-rooms")
+            ?? [];
+    }
+
+    /// <summary>
+    /// Получает количество бронирований по каждой комнате
+    /// </summary>
+    public async Task<List<RoomBookingCountResponse>> GetBookingCountByRoomAsync()
+    {
+        return await httpClient.GetFromJsonAsync<List<RoomBookingCountResponse>>(
+            "api/Analytics/booking-count-by-room")
+            ?? [];
+    }
+
+    /// <summary>
+    /// Получает топ-5 клиентов по общей стоимости проживания
+    /// </summary>
+    public async Task<List<TopClientByCostResponse>> GetTopClientsByCostAsync()
+    {
+        return await httpClient.GetFromJsonAsync<List<TopClientByCostResponse>>(
+            "api/Analytics/top-clients-by-cost")
+            ?? [];
+    }
+
 }

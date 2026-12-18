@@ -46,6 +46,7 @@ public class AnalyticsService(IBookingRepository bookingRepository) : IAnalytics
         return results
             .Select(result => new TopBookedRoomResponse
             {
+                RoomId = result.RoomId,
                 RoomNumber = result.RoomNumber,
                 BookingCount = result.BookingCount
             })
@@ -62,6 +63,7 @@ public class AnalyticsService(IBookingRepository bookingRepository) : IAnalytics
         return results
             .Select(result => new RoomBookingCountResponse
             {
+                RoomId = result.RoomId,
                 RoomNumber = result.RoomNumber,
                 BookingCount = result.BookingCount
             })

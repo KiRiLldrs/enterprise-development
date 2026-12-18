@@ -6,6 +6,11 @@ namespace HotelSystem.Application.Contracts.Analytics;
 public class RoomBookingCountResponse
 {
     /// <summary>
+    /// Идентификатор комнаты
+    /// </summary>
+    public int RoomId { get; set; }
+
+    /// <summary>
     /// Номер комнаты в гостинице
     /// </summary>
     public int RoomNumber { get; set; }
