@@ -1,0 +1,293 @@
+@page "/rooms"
+@using System.ComponentModel.DataAnnotations
+@using HotelSystem.Application.Contracts.Rooms
+@using HotelSystem.Application.Contracts.RoomTypes
+@using HotelSystem.Client.Services
+@inject HotelApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>Комнаты</PageTitle>
+
+<h1>Комнаты</h1>
+
+<h3>@(editingRoomId.HasValue ? "Редактировать комнату" : "Добавить комнату")</h3>
+
+<EditForm Model="@newRoom" OnValidSubmit="@SaveRoomAsync">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label class="form-label">Номер комнаты</label>
+        <InputNumber class="form-control" @bind-Value="newRoom.RoomNumber" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Этаж</label>
+        <InputNumber class="form-control" @bind-Value="newRoom.Floor" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Тип комнаты</label>
+        <InputSelect class="form-select" @bind-Value="newRoom.RoomTypeId">
+            <option value="0">Выберите тип комнаты</option>
+            @foreach (var roomType in roomTypes)
+            {
+                <option value="@roomType.Id">
+                    ID: @roomType.Id — @roomType.Category
+                </option>
+            }
+        </InputSelect>
+    </div>
+
+    <div class="form-check mb-3">
+        <InputCheckbox class="form-check-input" @bind-Value="newRoom.HasBalcony" />
+        <label class="form-check-label">Есть балкон</label>
+    </div>
+
+    <button type="submit" class="btn btn-primary">
+        @(editingRoomId.HasValue ? "Сохранить изменения" : "Добавить комнату")
+    </button>
+
+    @if (editingRoomId.HasValue)
+    {
+        <button type="button" class="btn btn-secondary ms-2" @onclick="CancelEdit">
+            Отмена
+        </button>
+    }
+</EditForm>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert alert-success mt-3">
+        @message
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger mt-3">
+        @errorMessage
+    </div>
+}
+
+<h3 class="mt-4">Список комнат</h3>
+
+@if (isLoading)
+{
+    <p>Загрузка комнат...</p>
+}
+else if (rooms.Count == 0)
+{
+    <p>Комнаты не найдены</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Номер</th>
+                <th>Номер комнаты</th>
+                <th>Этаж</th>
+                <th>Тип комнаты</th>
+                <th>Балкон</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var room in rooms)
+            {
+                <tr>
+                    <td>@room.Id</td>
+                    <td>@room.RoomNumber</td>
+                    <td>@room.Floor</td>
+                    <td>@room.RoomCategory</td>
+                    <td>@(room.HasBalcony ? "Да" : "Нет")</td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" @onclick="() => EditRoom(room)">
+                            Изменить
+                        </button>
+
+                        <button class="btn btn-danger btn-sm ms-1" @onclick="() => DeleteRoomAsync(room)">
+                            Удалить
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<RoomResponse> rooms = [];
+    private List<RoomTypeResponse> roomTypes = [];
+    private RoomFormModel newRoom = new();
+    private int? editingRoomId;
+    private bool isLoading = true;
+    private string? errorMessage;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRoomsAsync();
+        await LoadRoomTypesAsync();
+    }
+
+    /// <summary>
+    /// Загружает список комнат
+    /// </summary>
+    private async Task LoadRoomsAsync()
+    {
+        try
+        {
+            rooms = await Api.GetRoomsAsync();
+            errorMessage = null;
+        }
+        catch (Exception)
+        {
+            errorMessage = "Не удалось загрузить список комнат";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Загружает список типов комнат
+    /// </summary>
+    private async Task LoadRoomTypesAsync()
+    {
+        try
+        {
+            roomTypes = await Api.GetRoomTypesAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Не удалось загрузить список типов комнат";
+        }
+    }
+
+    /// <summary>
+    /// Создает новую комнату или обновляет существующую
+    /// </summary>
+    private async Task SaveRoomAsync()
+    {
+        message = null;
+        errorMessage = null;
+
+        var isEditing = editingRoomId.HasValue;
+
+        try
+        {
+            var request = new RoomRequest
+            {
+                RoomNumber = newRoom.RoomNumber,
+                Floor = newRoom.Floor,
+                HasBalcony = newRoom.HasBalcony,
+                RoomTypeId = newRoom.RoomTypeId
+            };
+
+            if (isEditing)
+            {
+                await Api.UpdateRoomAsync(editingRoomId!.Value, request);
+                message = "Данные комнаты успешно обновлены";
+            }
+            else
+            {
+                await Api.CreateRoomAsync(request);
+                message = "Комната успешно добавлена";
+            }
+
+            CancelEdit();
+            await LoadRoomsAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = isEditing
+                ? "Не удалось обновить данные комнаты"
+                : "Не удалось добавить комнату";
+        }
+    }
+
+    /// <summary>
+    /// Загружает данные комнаты в форму для редактирования
+    /// </summary>
+    private void EditRoom(RoomResponse room)
+    {
+        editingRoomId = room.Id;
+
+        newRoom = new RoomFormModel
+        {
+            RoomNumber = room.RoomNumber,
+            Floor = room.Floor,
+            HasBalcony = room.HasBalcony,
+            RoomTypeId = room.RoomTypeId
+        };
+
+        message = null;
+        errorMessage = null;
+    }
+
+    /// <summary>
+    /// Отменяет редактирование и очищает форму
+    /// </summary>
+    private void CancelEdit()
+    {
+        editingRoomId = null;
+        newRoom = new RoomFormModel();
+    }
+
+    /// <summary>
+    /// Удаляет комнату после подтверждения
+    /// </summary>
+    private async Task DeleteRoomAsync(RoomResponse room)
+    {
+        var confirmed = await JS.InvokeAsync<bool>(
+            "confirm",
+            $"Вы действительно хотите удалить комнату №{room.RoomNumber}?"
+        );
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        message = null;
+        errorMessage = null;
+
+        try
+        {
+            await Api.DeleteRoomAsync(room.Id);
+
+            if (editingRoomId == room.Id)
+            {
+                CancelEdit();
+            }
+
+            message = "Комната успешно удалена";
+            await LoadRoomsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Невозможно удалить комнату, так как у неё есть бронирования";
+        }
+        catch (Exception)
+        {
+            errorMessage = "Не удалось удалить комнату из-за непредвиденной ошибки";
+        }
+    }
+
+    private class RoomFormModel
+    {
+        [Range(1, 9999, ErrorMessage = "Номер комнаты должен быть от 1 до 9999")]
+        public int RoomNumber { get; set; }
+
+        [Range(1, 100, ErrorMessage = "Этаж должен быть от 1 до 100")]
+        public int Floor { get; set; }
+
+        public bool HasBalcony { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Выберите тип комнаты")]
+        public int RoomTypeId { get; set; }
+    }
+}
