@@ -1,0 +1,83 @@
+@page "/room-types"
+@using HotelSystem.Application.Contracts.RoomTypes
+@using HotelSystem.Client.Services
+@inject HotelApiClient Api
+
+<PageTitle>Типы комнат</PageTitle>
+
+<h1>Типы комнат</h1>
+
+<h3 class="mt-4">Список типов комнат</h3>
+
+@if (isLoading)
+{
+    <p>Загрузка типов комнат...</p>
+}
+else if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger mt-3">
+        @errorMessage
+    </div>
+}
+else if (roomTypes.Count == 0)
+{
+    <p>Типы комнат не найдены</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Категория</th>
+                <th>Площадь (м²)</th>
+                <th>Кровати</th>
+                <th>Ванная/душ</th>
+                <th>Цена за сутки</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var roomType in roomTypes)
+            {
+                <tr>
+                    <td>@roomType.Id</td>
+                    <td>@roomType.Category</td>
+                    <td>@roomType.Area</td>
+                    <td>@roomType.BedCount</td>
+                    <td>@(roomType.HasBathOrShower ? "Да" : "Нет")</td>
+                    <td>@roomType.PricePerDay.ToString("N0") ₽</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<RoomTypeResponse> roomTypes = [];
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRoomTypesAsync();
+    }
+
+    /// <summary>
+    /// Загружает список типов комнат
+    /// </summary>
+    private async Task LoadRoomTypesAsync()
+    {
+        try
+        {
+            roomTypes = await Api.GetRoomTypesAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Не удалось загрузить список типов комнат";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
