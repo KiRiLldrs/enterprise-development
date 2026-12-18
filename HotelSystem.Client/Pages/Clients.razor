@@ -1,0 +1,75 @@
+@page "/clients"
+@using HotelSystem.Application.Contracts.Clients
+@using HotelSystem.Client.Services
+@inject HotelApiClient Api
+
+<PageTitle>Клиенты</PageTitle>
+
+<h1>Клиенты</h1>
+
+@if (isLoading)
+{
+    <p>Загрузка клиентов...</p>
+}
+else if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+else if (clients.Count == 0)
+{
+    <p>Клиенты не найдены</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Номер</th>
+                <th>Паспорт</th>
+                <th>Фамилия</th>
+                <th>Имя</th>
+                <th>Отчество</th>
+                <th>Дата рождения</th>
+                <th>Гражданство</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var client in clients)
+            {
+                <tr>
+                    <td>@client.Id</td>
+                    <td>@client.PassportNumber</td>
+                    <td>@client.LastName</td>
+                    <td>@client.FirstName</td>
+                    <td>@client.Patronymic</td>
+                    <td>@client.BirthDate.ToString("dd.MM.yyyy")</td>
+                    <td>@client.Citizenship</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ClientResponse> clients = [];
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            clients = await Api.GetClientsAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Не удалось загрузить список клиентов";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
