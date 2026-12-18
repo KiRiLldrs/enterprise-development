@@ -2,6 +2,7 @@
   <Project Path="HotelSystem.AppHost/HotelSystem.AppHost.csproj" />
   <Project Path="HotelSystem.Application.Contracts/HotelSystem.Application.Contracts.csproj" />
   <Project Path="HotelSystem.Application/HotelSystem.Application.csproj" />
+  <Project Path="HotelSystem.Client/HotelSystem.Client.csproj" />
   <Project Path="HotelSystem.Domain.Shared/HotelSystem.Domain.Shared.csproj" />
   <Project Path="HotelSystem.Domain/HotelSystem.Domain.csproj" />
   <Project Path="HotelSystem.Generator.Nats/HotelSystem.Generator.Nats.csproj" />

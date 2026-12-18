@@ -22,6 +22,18 @@ builder.AddServiceDefaults();
 builder.AddNatsClient("nats");
 
 builder.Services.AddControllers();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Client", policy =>
+    {
+        policy
+            .WithOrigins(
+                "http://localhost:5192",
+                "https://localhost:7134")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ReferenceNotFoundExceptionHandler>();
 builder.Services.AddOpenApi();
@@ -69,6 +81,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
+app.UseCors("Client");
 
 if (app.Environment.IsDevelopment())
 {

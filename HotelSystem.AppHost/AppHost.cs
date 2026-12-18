@@ -23,4 +23,9 @@ builder.AddDotnetProject(
     .WaitFor(nats)
     .WaitFor(server);
 
+builder.AddDotnetProject(
+        "hotelsystem-client",
+        "../HotelSystem.Client/HotelSystem.Client.csproj")
+    .WaitFor(server);
+
 builder.Build().Run();
