@@ -33,7 +33,9 @@
             @foreach (var roomType in roomTypes)
             {
                 <option value="@roomType.Id">
-                    ID: @roomType.Id — @roomType.Category
+                    ID: @roomType.Id — @roomType.Category |
+                    Кроватей: @roomType.BedCount |
+                    Ванная/душ: @(roomType.HasBathOrShower ? "Да" : "Нет")
                 </option>
             }
         </InputSelect>
