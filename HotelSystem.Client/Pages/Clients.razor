@@ -1,21 +1,81 @@
 @page "/clients"
 @using HotelSystem.Application.Contracts.Clients
+@using HotelSystem.Client.Models
 @using HotelSystem.Client.Services
 @inject HotelApiClient Api
+@inject IJSRuntime JS
 
 <PageTitle>Клиенты</PageTitle>
 
 <h1>Клиенты</h1>
 
+<h3>@(editingClientId.HasValue ? "Редактировать клиента" : "Добавить клиента")</h3>
+
+<EditForm Model="@newClient" OnValidSubmit="@CreateClientAsync">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label class="form-label">Номер паспорта</label>
+        <InputText class="form-control" @bind-Value="newClient.PassportNumber" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Фамилия</label>
+        <InputText class="form-control" @bind-Value="newClient.LastName" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Имя</label>
+        <InputText class="form-control" @bind-Value="newClient.FirstName" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Отчество</label>
+        <InputText class="form-control" @bind-Value="newClient.Patronymic" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Дата рождения</label>
+        <InputDate class="form-control" @bind-Value="newClient.BirthDate" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Гражданство</label>
+        <InputText class="form-control" @bind-Value="newClient.Citizenship" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">
+        @(editingClientId.HasValue ? "Сохранить изменения" : "Добавить клиента")
+    </button>
+
+    @if (editingClientId.HasValue)
+    {
+        <button type="button" class="btn btn-secondary ms-2" @onclick="CancelEdit">
+            Отмена
+        </button>
+    }
+</EditForm>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert alert-success mt-3">
+        @message
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger mt-3">
+        @errorMessage
+    </div>
+}
+
+<h3 class="mt-4">Список клиентов</h3>
+
 @if (isLoading)
 {
     <p>Загрузка клиентов...</p>
-}
-else if (!string.IsNullOrEmpty(errorMessage))
-{
-    <div class="alert alert-danger" role="alert">
-        @errorMessage
-    </div>
 }
 else if (clients.Count == 0)
 {
@@ -33,6 +93,7 @@ else
                 <th>Отчество</th>
                 <th>Дата рождения</th>
                 <th>Гражданство</th>
+                <th>Действия</th>
             </tr>
         </thead>
         <tbody>
@@ -46,6 +107,15 @@ else
                     <td>@client.Patronymic</td>
                     <td>@client.BirthDate.ToString("dd.MM.yyyy")</td>
                     <td>@client.Citizenship</td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" @onclick="() => EditClient(client)">
+                            Изменить
+                        </button>
+
+                        <button class="btn btn-danger btn-sm ms-1" @onclick="() => DeleteClientAsync(client)">
+                            Удалить
+                        </button>
+                    </td>
                 </tr>
             }
         </tbody>
@@ -54,14 +124,26 @@ else
 
 @code {
     private List<ClientResponse> clients = [];
+    private ClientFormModel newClient = new();
+    private int? editingClientId;
     private bool isLoading = true;
     private string? errorMessage;
+    private string? message;
 
     protected override async Task OnInitializedAsync()
+    {
+        await LoadClientsAsync();
+    }
+
+    /// <summary>
+    /// Загружает список клиентов
+    /// </summary>
+    private async Task LoadClientsAsync()
     {
         try
         {
             clients = await Api.GetClientsAsync();
+            errorMessage = null;
         }
         catch (Exception)
         {
@@ -70,6 +152,120 @@ else
         finally
         {
             isLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Создает нового клиента или обновляет существующего
+    /// </summary>
+    private async Task CreateClientAsync()
+    {
+        message = null;
+        errorMessage = null;
+
+        var isEditing = editingClientId.HasValue;
+
+        try
+        {
+            var request = new ClientRequest
+            {
+                PassportNumber = newClient.PassportNumber,
+                LastName = newClient.LastName,
+                FirstName = newClient.FirstName,
+                Patronymic = newClient.Patronymic,
+                BirthDate = newClient.BirthDate,
+                Citizenship = newClient.Citizenship
+            };
+
+            if (isEditing)
+            {
+                await Api.UpdateClientAsync(editingClientId!.Value, request);
+                message = "Данные клиента успешно обновлены";
+            }
+            else
+            {
+                await Api.CreateClientAsync(request);
+                message = "Клиент успешно добавлен";
+            }
+
+            CancelEdit();
+            await LoadClientsAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = isEditing
+                ? "Не удалось обновить данные клиента"
+                : "Не удалось добавить клиента";
+        }
+    }
+
+    /// <summary>
+    /// Загружает данные клиента в форму для редактирования
+    /// </summary>
+    private void EditClient(ClientResponse client)
+    {
+        editingClientId = client.Id;
+
+        newClient = new ClientFormModel
+        {
+            PassportNumber = client.PassportNumber,
+            LastName = client.LastName,
+            FirstName = client.FirstName,
+            Patronymic = client.Patronymic,
+            BirthDate = client.BirthDate,
+            Citizenship = client.Citizenship
+        };
+
+        message = null;
+        errorMessage = null;
+    }
+
+    /// <summary>
+    /// Отменяет редактирование и очищает форму
+    /// </summary>
+    private void CancelEdit()
+    {
+        editingClientId = null;
+        newClient = new ClientFormModel();
+    }
+
+    /// <summary>
+    /// Удаляет клиента после подтверждения
+    /// </summary>
+    private async Task DeleteClientAsync(ClientResponse client)
+    {
+        var confirmed = await JS.InvokeAsync<bool>(
+            "confirm",
+            $"Вы действительно хотите удалить клиента {client.LastName} {client.FirstName}?"
+        );
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        message = null;
+        errorMessage = null;
+
+        try
+        {
+            await Api.DeleteClientAsync(client.Id);
+
+            if (editingClientId == client.Id)
+            {
+                CancelEdit();
+            }
+
+            message = "Клиент успешно удален";
+            await LoadClientsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Невозможно удалить клиента, так как у него есть бронирования";
+        }
+        catch (Exception)
+        {
+            errorMessage = "Не удалось удалить клиента из-за непредвиденной ошибки";
         }
     }
 }

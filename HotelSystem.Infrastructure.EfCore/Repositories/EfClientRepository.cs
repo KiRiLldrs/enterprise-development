@@ -12,7 +12,9 @@ public class EfClientRepository(HotelDbContext context) : IRepository<Client>
 {
     /// <inheritdoc />
     public async Task<List<Client>> GetAllAsync() =>
-        await context.Clients.ToListAsync();
+        await context.Clients
+            .OrderBy(client => client.Id)
+            .ToListAsync();
 
     /// <inheritdoc />
     public async Task<Client?> GetByIdAsync(int id) =>
@@ -37,7 +39,13 @@ public class EfClientRepository(HotelDbContext context) : IRepository<Client>
             return false;
         }
 
-        context.Entry(existingClient).CurrentValues.SetValues(client);
+        existingClient.PassportNumber = client.PassportNumber;
+        existingClient.LastName = client.LastName;
+        existingClient.FirstName = client.FirstName;
+        existingClient.Patronymic = client.Patronymic;
+        existingClient.BirthDate = client.BirthDate;
+        existingClient.Citizenship = client.Citizenship;
+
         await context.SaveChangesAsync();
 
         return true;
